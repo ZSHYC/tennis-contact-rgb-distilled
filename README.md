@@ -21,12 +21,6 @@ flowchart LR
     class contacts,positions output
 ```
 
-| 验收项目 | 结果 |
-| --- | --- |
-| BackMatch 09、10 完整原片 | 861 个复核事件，F1 **83.80%**（±50 ms）／**89.29%**（±100 ms） |
-| TrackNet 第 10 场球位 | 同样报球 1,772 次时，10 像素内命中 **1,644** 次，教师 **1,294** 次 |
-| 原生帧覆盖 | 两部 BackMatch 原片共 117,111 帧，逐帧解码一次并输出一个球位候选 |
-
 ## 快速开始
 
 需要 Conda。环境定义提供 Python、PyTorch、OpenCV 和 FFmpeg。CUDA 推理需要支持 CUDA 的 PyTorch 和相应的显卡驱动。
