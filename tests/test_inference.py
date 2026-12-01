@@ -224,3 +224,21 @@ def test_distilled_ball_export_shares_one_sequential_native_decode(tmp_path, mon
     np.testing.assert_allclose(np.asarray(combined["ball_positions"])[:, 2], 0.8807971)
     np.testing.assert_allclose(combined["ball_detection_confidence"], [0.7310586] * len(times))
     assert combined["ball_detection_threshold"] == .6
+
+    class EventCalibration:
+        def select(self, frame_times, scores, positions, cues, quality, thresholds):
+            np.testing.assert_array_equal(frame_times, times)
+            np.testing.assert_array_equal(positions, combined["ball_positions"])
+            assert scores.shape == (len(times), 2)
+            assert cues.shape == (len(times), 4)
+            return [{"frame_number": 3, "event_type": "hit", "score": .7}]
+
+    decoded.clear()
+    model.event_calibration = EventCalibration()
+    calibrated = predict_video(model, video, times, frame_size=(16, 24), precision="fp32")
+    assert decoded == list(range(len(times)))
+    assert "ball_positions" not in calibrated
+    assert calibrated["scores"] == legacy["scores"]
+    assert calibrated["events"] == [
+        {"frame_number": 3, "time_seconds": .13, "event_type": "hit", "score": .7}
+    ]

@@ -1,8 +1,8 @@
-# TennisContactNet · 球位蒸馏交付版
+# TennisContactNet · 球位蒸馏与事件校准
 
 **输入一段网球原视频，输出击球时刻、落地时刻和逐帧球位。**
 
-事件网络使用 720p RGB 识别网球动作。独立的三帧球位网络从 TrackNetV5 学习定位，部署时随事件网络一起运行。两条分支共用原视频解码，只需要一份 [27.6 MB 模型权重](weights/tracknetv5-distilled.pt)。
+事件网络使用 720p RGB 识别网球动作。三帧球位网络从 TrackNetV5 学习定位。两路共用原视频解码，小型事件读出用球路和周围画面证据筛掉一部分误报。只需要一份 [27.6 MB 模型权重](weights/tracknetv5-distilled.pt)。
 
 [快速开始](#快速开始) · [输出格式](#输出格式) · [模型结构与训练](docs/model.md) · [验收结果](docs/model.md#3-整场事件验收)
 
@@ -11,13 +11,15 @@ flowchart LR
     video["网球原视频"] --> rgb["原生 RGB 帧"]
     rgb --> event["720p 事件分支"]
     rgb --> ball["三帧球位分支"]
-    event --> contacts["击球 / 落地时刻"]
+    event --> refine["运动证据校准"]
+    ball --> refine
+    refine --> contacts["击球 / 落地时刻"]
     ball --> positions["逐帧坐标 / 置信度"]
     classDef input fill:#123A43,color:#FFFFFF,stroke:#2B7780
     classDef branch fill:#E0F2F1,color:#123A43,stroke:#32938D
     classDef output fill:#FFF3D6,color:#583B13,stroke:#C8891E
     class video,rgb input
-    class event,ball branch
+    class event,ball,refine branch
     class contacts,positions output
 ```
 
@@ -51,14 +53,14 @@ tennis-contact predict \
 | JSON 字段 | 内容 |
 | --- | --- |
 | `frame_times` | 原生视频帧的显示时间戳，单位为秒 |
-| `scores` | 每帧的 `[hit, bounce]` 分数，与 `frame_times` 同序 |
-| `events` | 通过阈值的局部峰，含从 0 开始的帧号、相对开头的秒数、类型和分数 |
+| `scores` | RGB 事件分支的原始逐帧 `[hit, bounce]` 分数，与 `frame_times` 同序 |
+| `events` | 校准后的最终事件，含从 0 开始的帧号、相对开头的秒数、类型和原事件分数 |
 | `ball_positions` | 每个原生帧的 `[x, y, visibility]`，坐标归一化到 0–1 |
 | `ball_detection_confidence` | 对应原生帧的校准后球位置信度 |
 | `ball_detection_threshold` | 权重自带的报球阈值，当前约为 0.1593 |
 | `cost` | 原生帧数、窗口数和推理耗时等统计 |
 
-画点时先判断该帧置信度是否达到 `ball_detection_threshold`。坐标原点在左上角，像素坐标用 `x × 视频宽度` 和 `y × 视频高度` 换算。低置信度帧仍有一个候选坐标。
+标注击球和落地时直接使用 `events`。画球点时先判断该帧置信度是否达到 `ball_detection_threshold`。坐标原点在左上角，像素坐标用 `x × 视频宽度` 和 `y × 视频高度` 换算。低置信度帧仍有一个候选坐标。
 
 ## 仓库内容
 

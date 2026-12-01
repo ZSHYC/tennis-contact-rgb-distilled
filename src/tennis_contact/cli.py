@@ -47,7 +47,7 @@ def main(argv=None):
 
     torch.set_num_threads(arguments.threads)
     model, metadata = load_model(arguments.checkpoint)
-    if arguments.ball_positions:
+    if arguments.ball_positions or getattr(model, "event_calibration", None) is not None:
         import cv2
 
         # Pixel processing is already parallelized across frames.

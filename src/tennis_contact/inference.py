@@ -46,12 +46,12 @@ def restore_logits(windows, outputs, frame_times):
     return accumulator.finish()
 
 
-def _event_result(video, frame_times, thresholds, logits):
+def _event_result(video, frame_times, thresholds, logits, select_events=None):
     from .evaluation import decode_events
 
     packed = torch.from_numpy(logits)
     scores = (packed[:, :1].sigmoid() * packed[:, 1:].softmax(-1)).numpy()
-    events = decode_events(scores, thresholds)
+    events = decode_events(scores, thresholds) if select_events is None else select_events(scores)
     for event in events:
         event["time_seconds"] = float(
             frame_times[event["frame_number"]] - frame_times[0]
@@ -76,6 +76,7 @@ def _predict_with_motion_ball(
     frame_size,
     precision,
     started,
+    ball_positions,
 ):
     from .motion_ball import GRID, motion_inputs
     from .motion_quality import motion_detection_confidence, motion_quality_cues
@@ -157,13 +158,21 @@ def _predict_with_motion_ball(
     if native_frames != len(frame_times) or not np.isfinite(positions).all():
         raise RuntimeError("motion-ball output does not cover the native timeline")
     tick = perf_counter()
-    result = _event_result(video, frame_times, thresholds, accumulator.finish())
+    select_events = None
+    event_calibration = getattr(model, "event_calibration", None)
+    if event_calibration is not None:
+        def select_events(scores):
+            return event_calibration.select(
+                frame_times, scores, positions, cues, calibration, thresholds,
+            )
+    result = _event_result(video, frame_times, thresholds, accumulator.finish(), select_events)
     restoring += perf_counter() - tick
-    result["ball_positions"] = positions.tolist()
-    result["ball_detection_confidence"] = motion_detection_confidence(
-        positions, cues, frame_times, calibration
-    ).tolist()
-    result["ball_detection_threshold"] = calibration["threshold"]
+    if ball_positions:
+        result["ball_positions"] = positions.tolist()
+        result["ball_detection_confidence"] = motion_detection_confidence(
+            positions, cues, frame_times, calibration
+        ).tolist()
+        result["ball_detection_threshold"] = calibration["threshold"]
     wall = perf_counter() - started
     result["cost"] = {
         "wall_seconds": wall,
@@ -204,7 +213,7 @@ def predict_video(
         torch.backends.cudnn.allow_tf32 = False
         torch.cuda.reset_peak_memory_stats(target)
 
-    if ball_positions:
+    if ball_positions or getattr(model, "event_calibration", None) is not None:
         from .data import FRAME_SIZE
 
         return _predict_with_motion_ball(
@@ -216,6 +225,7 @@ def predict_video(
             frame_size=FRAME_SIZE if frame_size is None else tuple(frame_size),
             precision=precision,
             started=started,
+            ball_positions=ball_positions,
         )
 
     sampler = WindowSampler(frame_times)

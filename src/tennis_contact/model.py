@@ -147,6 +147,10 @@ def load_model(
     }
     model.load_state_dict(state, strict=True)
     model.motion_ball_quality = checkpoint["motion_ball_quality"]
+    if "event_calibration" in checkpoint:
+        from .event_calibration import EventCalibration
+
+        model.event_calibration = EventCalibration(checkpoint["event_calibration"])
     model.to(device).eval()
     return model, {key: value for key, value in checkpoint.items() if key != "model"}
 
