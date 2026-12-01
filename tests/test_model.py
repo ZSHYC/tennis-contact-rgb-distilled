@@ -12,7 +12,7 @@ from tennis_contact.motion_ball import MotionBallHead
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_release_checkpoint_includes_event_and_ball_weights():
+def test_release_checkpoint_includes_event_ball_and_calibration_weights():
     model, metadata = load_model(ROOT / "weights/tracknetv5-distilled.pt")
     assert isinstance(model.motion_ball_head, MotionBallHead)
     assert sum(p.numel() for p in model.motion_ball_head.parameters()) == 23_705
@@ -20,6 +20,10 @@ def test_release_checkpoint_includes_event_and_ball_weights():
     assert metadata["frame_size"] == [720, 1280]
     assert metadata["thresholds"] == {"hit": .60, "bounce": .48}
     assert model.motion_ball_quality["threshold"] == .1592513236841387
+    review = model.event_calibration
+    assert review.drop_below == .28777191042900085
+    assert len(review.members) == 2
+    assert sum(p.numel() for member in review.members for p in member.parameters()) == 5_908
     rgb = torch.zeros(2, 3, 32, 32, dtype=torch.uint8)
     with torch.inference_mode():
         result = model(rgb)

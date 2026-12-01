@@ -4,7 +4,7 @@
 
 事件网络使用 720p RGB 识别网球动作。三帧球位网络从 TrackNetV5 学习定位。两路共用原视频解码，小型事件读出用球路和周围画面证据筛掉一部分误报。只需要一份 [27.6 MB 模型权重](weights/tracknetv5-distilled.pt)。
 
-[快速开始](#快速开始) · [输出格式](#输出格式) · [模型结构与训练](docs/model.md) · [验收结果](docs/model.md#3-整场事件验收)
+[快速开始](#快速开始) · [输出格式](#输出格式) · [模型与训练](docs/model.md) · [评测与限制](docs/evaluation.md) · [版本记录](CHANGELOG.md)
 
 ```mermaid
 flowchart LR
@@ -68,8 +68,9 @@ tennis-contact predict \
 | --- | --- |
 | [`src/tennis_contact/`](src/tennis_contact/) | 模型、视频取帧、推理和结果读出 |
 | [`weights/tracknetv5-distilled.pt`](weights/tracknetv5-distilled.pt) | 事件参数、蒸馏球位参数及校准参数 |
-| [`docs/model.md`](docs/model.md) | 结构图、监督信号、数据来源和结果 |
+| [`docs/model.md`](docs/model.md) | 结构图、监督信号、数据来源与权重沿革 |
+| [`docs/evaluation.md`](docs/evaluation.md) | 完整片和跨来源成绩，含误报与召回的取舍 |
 | [`tests/`](tests/) | 验证权重加载、时间轴、事件解码与单次视频解码 |
 | [`LICENSES/NOTICE.md`](LICENSES/NOTICE.md) | X3D 实现的第三方授权说明 |
 
-开发测试可在同一环境中运行 `python -m pip install -e '.[dev]'`，然后执行 `python -m pytest -q`。
+开发安装、CPU 自动测试和发布流程见[维护指南](docs/maintaining.md)。
